@@ -57,3 +57,56 @@ body {
   background: var(--bg);
   color: var(--fg);
 }
+
+/*
+ * The "6 7" joke when coin 6 is weighed against coin 7 (see SixSevenPopup in
+ * components/twelve-coins/twelve-coins.tsx). The whole thing pops in, holds,
+ * and blows up as it fades; its animationend is what removes it. Meanwhile
+ * the two digits bob out of step, like the meme's hands, which also happens
+ * to look like a balance scale.
+ */
+.six-seven {
+  animation: six-seven-pop 1.3s ease-out both;
+  /* A halo in the page colour keeps the digits readable over the scale. */
+  text-shadow:
+    0 0 6px var(--bg),
+    0 0 14px var(--bg);
+}
+
+.six-seven-digit {
+  display: inline-block;
+  animation: six-seven-bob 0.3s ease-in-out infinite alternate;
+}
+
+/* A negative delay of one full swing puts the 7 at the opposite end from the 6. */
+.six-seven-digit + .six-seven-digit {
+  animation-delay: -0.3s;
+}
+
+@keyframes six-seven-pop {
+  0% { transform: scale(0.2) rotate(-8deg); opacity: 0; }
+  15% { transform: scale(1.2) rotate(3deg); opacity: 1; }
+  25% { transform: scale(1) rotate(0deg); }
+  80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+@keyframes six-seven-bob {
+  from { transform: translateY(-15%); }
+  to { transform: translateY(15%); }
+}
+
+/* Reduced motion: no zooming or bobbing, just a short fade in and out. */
+@keyframes six-seven-fade {
+  0%, 100% { opacity: 0; }
+  15%, 80% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .six-seven {
+    animation-name: six-seven-fade;
+  }
+  .six-seven-digit {
+    animation: none;
+  }
+}

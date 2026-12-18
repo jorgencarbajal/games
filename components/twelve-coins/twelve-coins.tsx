@@ -53,6 +53,10 @@ export function TwelveCoins() {
   const [guessCoin, setGuessCoin] = useState<Coin | null>(null);
   const [guessWeight, setGuessWeight] = useState<Weight>("heavy");
   const [result, setResult] = useState<Result | null>(null);
+  // The "6 7" joke. Counts up each time it fires and is used as the overlay's
+  // key, so weighing 6 against 7 twice in a row replays the animation.
+  // null = not showing.
+  const [sixSeven, setSixSeven] = useState<number | null>(null);
 
   const left = COINS.filter((c) => placement[c - 1] === "left");
   const right = COINS.filter((c) => placement[c - 1] === "right");
@@ -107,6 +111,8 @@ export function TwelveCoins() {
     setSuspects(narrowSuspects(suspects, left, right, outcome));
     setHistory([...history, { left, right, outcome }]);
     setTilt(outcome);
+
+    if (isSixVersusSeven(left, right)) setSixSeven((sixSeven ?? 0) + 1);
   }
 
   function submitGuess(event: React.FormEvent<HTMLFormElement>) {
@@ -169,7 +175,10 @@ export function TwelveCoins() {
           : "Devious: the counterfeit isn't chosen until you answer, and every weighing goes the way that helps you least. Only a real strategy wins."}
       </p>
 
-      <Scale left={left} right={right} tilt={tilt} />
+      <div className="relative">
+        <Scale left={left} right={right} tilt={tilt} />
+        {sixSeven !== null && <SixSevenPopup key={sixSeven} onDone={() => setSixSeven(null)} />}
+      </div>
 
       {/* Coin tray */}
       <section aria-labelledby="tray-heading">
@@ -305,6 +314,37 @@ export function TwelveCoins() {
           <ResultMessage result={result} mode={mode} onPlayAgain={() => newGame(mode)} />
         )}
       </section>
+    </div>
+  );
+}
+
+/** Exactly coin 6 on one pan and coin 7 on the other, either way round. */
+function isSixVersusSeven(left: Coin[], right: Coin[]): boolean {
+  if (left.length !== 1 || right.length !== 1) return false;
+  return (left[0] === 6 && right[0] === 7) || (left[0] === 7 && right[0] === 6);
+}
+
+/**
+ * An in-joke for weighing coin 6 against coin 7: a big "6 7" pops up over the
+ * scale with the digits bobbing like the meme's hand gesture, then fades.
+ * The weighing itself counts as normal underneath. The overlay ignores the
+ * pointer so it never gets in the way, and screen readers skip it (the
+ * history list already announces the result). Animations are in globals.css.
+ */
+function SixSevenPopup({ onDone }: { onDone: () => void }) {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <div
+        className="six-seven flex gap-4 text-8xl font-black text-accent sm:text-9xl"
+        // The digits' own bobbing also fires animationend, which bubbles up
+        // here; only the end of the pop itself should remove the overlay.
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget) onDone();
+        }}
+      >
+        <span className="six-seven-digit">6</span>
+        <span className="six-seven-digit">7</span>
+      </div>
     </div>
   );
 }
