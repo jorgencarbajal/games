@@ -96,7 +96,27 @@ body {
   to { transform: translateY(15%); }
 }
 
-/* Reduced motion: no zooming or bobbing, just a short fade in and out. */
+/*
+ * The 6-7 guy slides in from off the left edge and out past the right edge,
+ * slowing down in the middle so he is on screen long enough to be seen, with
+ * a little bounce on the way. This is the longest animation, so its end is
+ * what removes the overlay.
+ */
+.six-seven-slide {
+  animation: six-seven-slide 2.2s linear both;
+}
+
+@keyframes six-seven-slide {
+  0% { transform: translateX(-100%) translateY(0) rotate(-6deg); }
+  20% { transform: translateX(calc(30vw - 50%)) translateY(-6%) rotate(4deg); }
+  35% { transform: translateX(calc(42vw - 50%)) translateY(0) rotate(-4deg); }
+  50% { transform: translateX(calc(50vw - 50%)) translateY(-6%) rotate(4deg); }
+  65% { transform: translateX(calc(58vw - 50%)) translateY(0) rotate(-4deg); }
+  80% { transform: translateX(calc(70vw - 50%)) translateY(-6%) rotate(4deg); }
+  100% { transform: translateX(100vw) translateY(0) rotate(6deg); }
+}
+
+/* Reduced motion: no zooming, bobbing or sliding, just a short fade in and out. */
 @keyframes six-seven-fade {
   0%, 100% { opacity: 0; }
   15%, 80% { opacity: 1; }
@@ -108,5 +128,10 @@ body {
   }
   .six-seven-digit {
     animation: none;
+  }
+  /* He fades in and out at the bottom centre instead of crossing. */
+  .six-seven-slide {
+    animation-name: six-seven-fade;
+    margin-inline: auto;
   }
 }

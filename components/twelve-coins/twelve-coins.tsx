@@ -4,6 +4,7 @@
 // file holds the game's state and turns clicks into calls to those rules.
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   COINS,
   MAX_WEIGHINGS,
@@ -25,6 +26,8 @@ import {
   type Weight,
 } from "@/lib/twelve-coins";
 import { Scale } from "./scale";
+// Cut out from the 6-7 meme image, with the white background removed.
+import sixSevenGuy from "./six-seven-guy.png";
 
 type Result = {
   guess: Suspect;
@@ -325,25 +328,36 @@ function isSixVersusSeven(left: Coin[], right: Coin[]): boolean {
 }
 
 /**
- * An in-joke for weighing coin 6 against coin 7: a big "6 7" pops up over the
- * scale with the digits bobbing like the meme's hand gesture, then fades.
- * The weighing itself counts as normal underneath. The overlay ignores the
- * pointer so it never gets in the way, and screen readers skip it (the
- * history list already announces the result). Animations are in globals.css.
+ * An in-joke for weighing coin 6 against coin 7. Two things play at once:
+ * a big "6 7" pops up over the scale with the digits bobbing like the meme's
+ * hand gesture, and the meme's 6-7 guy slides across the bottom of the screen.
+ * The weighing itself counts as normal underneath. Both ignore the pointer so
+ * they never get in the way, and screen readers skip them (the history list
+ * already announces the result). Animations are in globals.css.
  */
 function SixSevenPopup({ onDone }: { onDone: () => void }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div
-        className="six-seven flex gap-4 text-8xl font-black text-accent sm:text-9xl"
-        // The digits' own bobbing also fires animationend, which bubbles up
-        // here; only the end of the pop itself should remove the overlay.
-        onAnimationEnd={(e) => {
-          if (e.target === e.currentTarget) onDone();
-        }}
-      >
-        <span className="six-seven-digit">6</span>
-        <span className="six-seven-digit">7</span>
+    <div aria-hidden="true">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="six-seven flex gap-4 text-8xl font-black text-accent sm:text-9xl">
+          <span className="six-seven-digit">6</span>
+          <span className="six-seven-digit">7</span>
+        </div>
+      </div>
+
+      {/* Fixed to the viewport so he crosses the whole screen, not just the
+          scale. Clipping sideways keeps him from adding a horizontal scrollbar
+          while he is off the edge. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 overflow-x-clip">
+        <Image
+          src={sixSevenGuy}
+          alt=""
+          // Eager: he starts off-screen, where lazy loading would never fetch him.
+          loading="eager"
+          className="six-seven-slide block h-[min(40vh,18rem)] w-auto"
+          // The slide is the longest animation, so its end removes the overlay.
+          onAnimationEnd={onDone}
+        />
       </div>
     </div>
   );
