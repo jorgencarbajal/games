@@ -1,26 +1,59 @@
 @import "tailwindcss";
 
+/*
+ * Colour tokens. Components use these through the Tailwind names declared in
+ * @theme below (text-muted, bg-accent, ...) rather than `dark:` utilities, so
+ * one class works in both themes.
+ *
+ * Unlike the main site there is no theme toggle: the theme follows the
+ * visitor's system setting, so dark tokens are defined in one place only.
+ *
+ * The accent reds match jorgecarbajal.dev. Never put text-white on bg-accent;
+ * use text-accent-fg, because the dark accent is a light red.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --bg: #ffffff;
+  --fg: #18181b;
+  --muted: #5b5b66;
+  --border: #d9d9e0;
+  --surface: #f6f6f8;
+  --accent: #c81e1e;
+  --accent-fg: #ffffff;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Coins: gold with dark numerals, readable in both themes. */
+  --coin: #e8b931;
+  --coin-edge: #a67c00;
+  --coin-fg: #2b2100;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #131318;
+    --fg: #ececf1;
+    --muted: #a9a9b8;
+    --border: #34343f;
+    --surface: #1c1c23;
+    --accent: #f87171;
+    --accent-fg: #131318;
+
+    --coin: #d9a91f;
+    --coin-edge: #f0cf6a;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-surface: var(--surface);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
 }
