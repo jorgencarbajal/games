@@ -6,6 +6,8 @@ export type Game = {
   title: string;
   /** One or two sentences for the home page card. */
   blurb: string;
+  /** Set only when the card links somewhere other than `/<slug>`. */
+  href?: string;
 };
 
 export const games: Game[] = [
@@ -14,6 +16,14 @@ export const games: Game[] = [
     title: "The twelve-coin puzzle",
     blurb:
       "Twelve coins, one counterfeit, and a balance scale you can use three times. Find the fake and say whether it's heavier or lighter.",
+  },
+  {
+    // Not a game page: a standalone file, public/galaxy.html (see next.config.ts).
+    slug: "galaxy",
+    title: "The solar system moving through the Milky Way",
+    blurb:
+      "A 3D simulation of the planets orbiting the Sun while the Sun travels around the galaxy. Drag to rotate, scroll to zoom.",
+    href: "https://galaxy.jorgecarbajal.dev",
   },
 ];
 

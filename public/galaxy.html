@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Solar System Moving Through the Milky Way</title>
+<style>
+  :root {
+    --bg: #05060a;
+    --panel: #0d1018;
+    --line: #2a2f3d;
+    --text: #ece8df;
+    --dim: #a3a5b0;
+    --sun: #ffc65c;
+    --font: "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Ubuntu, Cantarell, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .lab { position: absolute; left: 0; top: 0; padding: 2px 5px; font: 500 12.5px/1.2 var(--font); color: var(--text); white-space: nowrap;
+         background: none; border: 0; text-shadow: 0 0 4px #000, 0 0 8px #000; transition: opacity .2s; }
+  button.lab { pointer-events: auto; cursor: pointer; border-radius: 3px; }
+  button.lab:hover { color: var(--sun); }
+  .lab.arm { color: #b9c3dc; font-weight: 400; }
+  .lab.off { opacity: 0; pointer-events: none; }
+
+  header { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 20px; max-width: min(400px, calc(100vw - 40px)); pointer-events: none; }
+  header > * { pointer-events: auto; }
+  h1 { margin: 0 0 10px; font-size: 21px; line-height: 1.2; font-weight: 600; text-wrap: balance; }
+  dl { margin: 12px 0 0; display: grid; grid-template-columns: auto auto; justify-content: start; gap: 3px 14px; }
+  dt { color: var(--dim); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; }
+  .seg button { border: 0; border-left: 1px solid var(--line); background: none; color: var(--dim); font: inherit; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .seg button:first-child { border-left: 0; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--sun); color: #1a1204; font-weight: 600; }
+
+  #panel { position: fixed; left: 20px; right: 20px; bottom: max(16px, env(safe-area-inset-bottom)); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 8px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+  #play { width: 78px; padding: 8px 0; border: 1px solid var(--sun); background: none; color: var(--sun); border-radius: 6px; font: 600 14px var(--font); cursor: pointer; }
+  #play:hover { background: #ffc65c22; }
+  .ctl { display: flex; flex-direction: column; gap: 4px; min-width: 180px; flex: 1 1 180px; max-width: 280px; }
+  .ctl .top { display: flex; justify-content: space-between; gap: 10px; color: var(--dim); }
+  .ctl output { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { width: 100%; margin: 0; accent-color: var(--sun); height: 18px; cursor: pointer; }
+  .checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--dim); white-space: nowrap; }
+  .checks label:hover { color: var(--text); }
+  input[type=checkbox] { accent-color: var(--sun); width: 15px; height: 15px; margin: 0; }
+  :focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+  .seg button:focus-visible { outline-offset: -3px; }
+  .seg button[aria-pressed="true"]:focus-visible { outline-color: #1a1204; }
+  [hidden] { display: none !important; }
+
+  #notes { position: fixed; top: max(16px, env(safe-area-inset-top)); right: 20px; width: min(350px, calc(100vw - 40px)); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+  #notes > * { pointer-events: auto; }
+  #notesBtn { border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  #notesBtn:hover { border-color: var(--dim); }
+  #notesBody { margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; max-height: calc(100vh - 240px); overflow: auto; }
+  #notesBody h2 { font-size: 14px; margin: 14px 0 4px; font-weight: 600; }
+  #notesBody h2:first-child { margin-top: 0; }
+  #notesBody p { margin: 0; color: #c9c8c8; }
+  #notesBody ul { margin: 0; padding-left: 17px; color: #c9c8c8; }
+  #notesBody li { margin: 3px 0; }
+
+  #more { display: none; }
+  #fail { position: fixed; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; background: var(--bg); }
+  @media (max-width: 760px) {
+    h1 { font-size: 17px; margin-right: 96px; }
+    header { left: 14px; max-width: calc(100vw - 28px); }
+    #notes { right: 14px; width: calc(100vw - 28px); }
+    #panel { left: 10px; right: 10px; padding: 10px 12px; gap: 10px 14px; }
+    #more { display: block; margin-left: auto; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; border-radius: 6px; padding: 8px 12px; }
+    #panel:not(.open) .extra { display: none !important; }
+    #play, #more { order: -1; }
+    .ctl { max-width: none; flex-basis: 100%; }
+    .seg button { padding: 8px 10px; }
+    #panel.open { max-height: 58vh; overflow: auto; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D simulation of the solar system moving through the Milky Way. Drag to rotate, scroll to zoom."></canvas>
+<div id="labels"></div>
+
+<header>
+  <h1>The solar system moving through the Milky Way</h1>
+  <div class="seg" role="group" aria-label="View">
+    <button id="vSolar" aria-pressed="true">Solar system</button>
+    <button id="vGalaxy" aria-pressed="false">Galaxy</button>
+  </div>
+  <dl id="stats"></dl>
+</header>
+
+<div id="notes">
+  <button id="notesBtn" aria-expanded="false" aria-controls="notesBody">What’s accurate?</button>
+  <div id="notesBody" hidden>
+    <h2>Accurate</h2>
+    <ul>
+      <li>Each planet’s position and speed for the date shown.</li>
+      <li>The Sun moves at about 230 km/s around the galaxy. One trip takes about 220 million years.</li>
+      <li>The plane of the planets is tilted about 60° from the plane of the galaxy.</li>
+    </ul>
+    <h2>Changed so you can see it</h2>
+    <ul>
+      <li>The Sun and planets are drawn much larger than they are.</li>
+      <li>Distances are compressed unless you choose “True”.</li>
+      <li>Forward speed starts at 8% of real, compared with Earth’s orbit. At 100%, the planets’ paths are almost straight, because the Sun moves about 8 times faster than Earth orbits it.</li>
+      <li>The passing specks only show motion. Real stars are too far apart to pass like this.</li>
+      <li>In the galaxy view, individual stars are made up, the spiral arms are approximate, and the Sun’s up-and-down motion is drawn 4 times larger.</li>
+    </ul>
+    <h2>A common mistake</h2>
+    <p>Some videos show the planets trailing behind the Sun like a vortex. They don’t. They orbit in a nearly flat plane that travels along with the Sun, so each planet spends part of its orbit ahead of the Sun and part behind it.</p>
+  </div>
+</div>
+
+<div id="panel">
+  <button id="play">Pause</button>
+  <div class="ctl"><div class="top"><label for="speed">Time</label><output id="speedOut"></output></div>
+    <input type="range" id="speed" min="0" max="1" step="0.001"></div>
+  <button id="more" aria-expanded="false">Options</button>
+  <div class="ctl extra solar"><div class="top"><label for="fwd">Forward speed</label><output id="fwdOut"></output></div>
+    <input type="range" id="fwd" min="0" max="100" step="1" value="8"></div>
+  <div class="ctl extra solar"><div class="top"><label for="trail">Path length</label><output id="trailOut"></output></div>
+    <input type="range" id="trail" min="1" max="30" step="1" value="8"></div>
+  <div class="extra solar seg" role="group" aria-label="Planet distances">
+    <button id="dComp" aria-pressed="true">Compressed distances</button><button id="dTrue" aria-pressed="false">True</button>
+  </div>
+  <div class="extra seg" role="group" aria-label="Camera" id="cams"></div>
+  <div class="extra checks">
+    <label><input type="checkbox" id="kLabels" checked>Labels</label>
+    <label class="solar"><input type="checkbox" id="kOrbits" checked>Orbits</label>
+    <label class="solar"><input type="checkbox" id="kSpecks" checked>Passing specks</label>
+    <label class="solar"><input type="checkbox" id="kPlane">Galaxy’s plane</label>
+  </div>
+</div>
+<div id="fail" hidden><p>This page needs WebGL 2, which this browser or device doesn’t have turned on. Try a current version of Chrome, Edge, Firefox or Safari.</p></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("c");
+const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+if (!gl) { $("fail").hidden = false; throw new Error("WebGL2 not available"); }
+
+/* ------------------------------------------------------------------ math */
+const { sin, cos, tan, PI, min, max, abs, exp, log, pow, sqrt, floor, hypot } = Math;
+const D2R = PI / 180, TAU = 2 * PI;
+const clamp = (v, a, b) => min(b, max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const norm = a => { const l = hypot(...a) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+function mul(a, b) { // column-major 4x4
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return o;
+}
+let seed = 20261226;
+const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gauss = () => sqrt(-2 * log(1 - rnd())) * cos(TAU * rnd());
+
+/* ---------------------------------------------------------------- frames
+   World axes, both views:
+     +x  direction the Sun is travelling (galactic longitude 90°, toward Cygnus)
+     +y  galactic north
+     +z  toward the galactic centre                                          */
+const gal = (l, b) => { l *= D2R; b *= D2R; return [cos(b)*sin(l), sin(b), cos(b)*cos(l)]; };
+const ECL_X = gal(96.3373, -60.1886);   // March equinox direction
+const ECL_Z = gal(96.3840,  29.8115);   // north pole of Earth's orbit
+const ECL_Y = cross(ECL_Z, ECL_X);
+const eclToWorld = (x, y, z) => [0,1,2].map(i => x*ECL_X[i] + y*ECL_Y[i] + z*ECL_Z[i]);
+function poleToWorld(ra, dec) {         // a planet's spin axis, from RA/Dec
+  ra *= D2R; dec *= D2R; const e = 23.4393*D2R;
+  const x = cos(dec)*cos(ra), y = cos(dec)*sin(ra), z = sin(dec);
+  return norm(eclToWorld(x, y*cos(e) + z*sin(e), -y*sin(e) + z*cos(e)));
+}
+
+/* --------------------------------------------------------------- planets
+   JPL approximate orbital elements at J2000 and their change per century:
+   a (AU), e, inclination, mean longitude, longitude of perihelion, node     */
+const PLANETS = [
+  { name:"Mercury", col:[.74,.66,.58], c2:[.48,.42,.38], size:.024, kind:0, pole:[281.0,61.4],
+    el:[0.38709927,0.20563593,7.00497902,252.25032350,77.45779628,48.33076593], d:[0.00000037,0.00001906,-0.00594749,149472.67411175,0.16047689,-0.12534081] },
+  { name:"Venus", col:[.94,.79,.50], c2:[.84,.66,.38], size:.040, kind:1, pole:[272.8,67.2],
+    el:[0.72333566,0.00677672,3.39467605,181.97909950,131.60246718,76.67984255], d:[0.00000390,-0.00004107,-0.00078890,58517.81538729,0.00268329,-0.27769418] },
+  { name:"Earth", col:[.38,.68,1.0], c2:[.30,.52,.26], size:.042, kind:2, pole:[0,90],
+    el:[1.00000261,0.01671123,-0.00001531,100.46457166,102.93768193,0], d:[0.00000562,-0.00004392,-0.01294668,35999.37244981,0.32327364,0] },
+  { name:"Mars", col:[.95,.44,.27], c2:[.55,.25,.17], size:.030, kind:0, pole:[317.7,52.9],
+    el:[1.52371034,0.09339410,1.84969142,-4.55343205,-23.94362959,49.55953891], d:[0.00001847,0.00007882,-0.00813131,19140.30268499,0.44441088,-0.29257343] },
+  { name:"Jupiter", col:[.90,.74,.57], c2:[.62,.42,.29], size:.125, kind:3, pole:[268.06,64.5],
+    el:[5.20288700,0.04838624,1.30439695,34.39644051,14.72847983,100.47390909], d:[-0.00011607,-0.00013253,-0.00183714,3034.74612775,0.21252668,0.20469106] },
+  { name:"Saturn", col:[.93,.84,.62], c2:[.78,.66,.45], size:.105, kind:3, pole:[40.59,83.54],
+    el:[9.53667594,0.05386179,2.48599187,49.95424423,92.59887831,113.66242448], d:[-0.00125060,-0.00050991,0.00193609,1222.49362201,-0.41897216,-0.28867794] },
+  { name:"Uranus", col:[.58,.88,.88], c2:[.50,.80,.82], size:.074, kind:1, pole:[257.31,-15.18],
+    el:[19.18916464,0.04725744,0.77263783,313.23810451,170.95427630,74.01692503], d:[-0.00196176,-0.00004397,-0.00242939,428.48202785,0.40805281,0.04240589] },
+  { name:"Neptune", col:[.38,.52,1.0], c2:[.28,.40,.86], size:.072, kind:1, pole:[299.36,43.46],
+    el:[30.06992276,0.00859048,1.77004347,-55.12002969,44.96476227,131.78422574], d:[0.00026291,0.00005105,0.00035372,218.45945325,-0.32241464,-0.00508664] },
+];
+for (const p of PLANETS) { p.poleW = poleToWorld(...p.pole); p.period = 36000 / p.d[3]; p.pos = [0,0,0]; }
+
+const SUN_KMS = 230;
+const KM_PER_AU = 149597870.7, SEC_PER_YR = 31557600;
+const SUN_AU_YR = SUN_KMS * SEC_PER_YR / KM_PER_AU;            // about 48.5 AU per year
+
+// Orbit orientation for a planet at time t (years since J2000).
+function setOrbit(p, t) {
+  const T = clamp(t / 100, -30, 30), v = i => p.el[i] + p.d[i]*T;
+  const a = v(0), e = v(1), I = v(2)*D2R, w = (v(4)-v(5))*D2R, O = v(5)*D2R;
+  const cw=cos(w), sw=sin(w), cO=cos(O), sO=sin(O), cI=cos(I), sI=sin(I);
+  p.P = eclToWorld(cw*cO - sw*sO*cI, cw*sO + sw*cO*cI, sw*sI);
+  p.Q = eclToWorld(-sw*cO - cw*sO*cI, -sw*sO + cw*cO*cI, cw*sI);
+  p.a = a; p.e = e; p.b = a*sqrt(1-e*e); p.w = v(4);
+}
+let distPow = 0.55;                      // display distance = AU ^ distPow, so Earth stays at 1
+const out3 = [0,0,0];
+function fromE(p, E) {
+  const x = p.a*(cos(E)-p.e), y = p.b*sin(E), r = hypot(x, y), k = pow(r, distPow - 1);
+  for (let i = 0; i < 3; i++) out3[i] = (x*p.P[i] + y*p.Q[i]) * k;
+  return out3;
+}
+function planetAt(p, t) {
+  const M = ((p.el[3] + p.d[3]*t/100 - p.w) % 360) * D2R, e = p.e;
+  let E = M + e*sin(M);
+  for (let i = 0; i < 4; i++) E -= (E - e*sin(E) - M) / (1 - e*cos(E));
+  return fromE(p, E);
+}
+
+/* --------------------------------------------------------------- shaders */
+const NOISE = `
+float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*vn(p); p=p*2.03+7.1; a*=.5; } return s; }`;
+const ARMS = `
+const float TP=0.2217;                      // tan(12.5 deg): how tightly the arms wind
+float armAt(float r,float ph,float w){      // ph is measured in the frame that turns with the arms
+  float psi=ph+log(max(r,1.)/31.6)/TP+w;
+  float a=pow(.5+.5*cos(4.*psi),5.)*mix(.5,1.,.5+.5*cos(2.*psi));
+  a*=smoothstep(8.,14.,r)*(1.-smoothstep(42.,54.,r));
+  float q=atan(sin(ph),cos(ph));            // short local arm that contains the Sun
+  float d=(r-27.1*exp(-.194*q))/1.3;
+  a=max(a,.75*exp(-d*d)*smoothstep(-.85,-.5,q)*(1.-smoothstep(.25,.6,q)));
+  return a; }`;
+const FS_TRI = `#version 300 es
+out vec2 v; void main(){ v=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Position=vec4(v,0,1); }`;
+const HEAD = "#version 300 es\nprecision highp float;\n";
+
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+  return { p, u };
+}
+
+const bakeSky = program(FS_TRI, HEAD + NOISE + `
+in vec2 v; out vec4 o;
+void main(){
+  float l=v.x*3.14159265, b=v.y*1.57079633;                 // l=0 is the galactic centre
+  vec3 d=vec3(cos(b)*sin(l),sin(b),cos(b)*cos(l));
+  float cen=.5+.5*cos(l);
+  float w=mix(.10,.17,pow(cen,3.));
+  float n=fbm(d*5.), n2=fbm(d*14.+3.);
+  float band=exp(-abs(b+(n-.5)*.06)/w)*(.42+.58*pow(cen,1.6));
+  float bulge=exp(-(l*l/.10+b*b/.030));
+  float dust=smoothstep(.40,.66,fbm(d*vec3(7.,15.,7.)+11.))*exp(-pow((b-.012)/.085,2.));
+  vec3 c=mix(vec3(.42,.50,.72),vec3(.95,.76,.55),pow(cen,2.))*band*(.35+1.1*n2*n+.35*n);
+  c+=vec3(1.,.80,.55)*bulge*.55;
+  c*=1.-.86*dust;
+  o=vec4(sqrt(c*.30),1);                                    // stored as a square root for smoother darks
+}`);
+const skyP = program(FS_TRI, HEAD + `
+in vec2 v; out vec4 o; uniform vec3 R,U,F; uniform vec4 K; uniform sampler2D T; uniform float G;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void main(){ vec3 d=normalize(F+R*(v.x-K.z)*K.x+U*v.y*K.y);
+  float l=atan(d.x,d.z), b=asin(clamp(d.y,-1.,1.));
+  vec3 c=textureLod(T,vec2(l/6.2831853+.5,b/3.14159265+.5),0.).rgb; c*=c;
+  o=vec4(vec3(.010,.012,.021)+c*G+(h(gl_FragCoord.xy)-.5)/255.,1); }`);
+const starP = program(HEAD + `
+layout(location=0) in vec4 a; layout(location=1) in vec4 c; uniform mat4 VP; uniform float S; out vec3 k;
+void main(){ gl_Position=VP*vec4(a.xyz,0.); gl_Position.z=gl_Position.w*.9999; gl_PointSize=max(1.,a.w*S); k=c.rgb*min(1.,a.w*S); }`,
+ HEAD + `in vec3 k; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; o=vec4(k*max(0.,1.-d*d),1); }`);
+
+const bodyP = program(HEAD + `
+layout(location=0) in vec3 a; uniform mat4 VP; uniform vec3 C; uniform mat3 M; uniform float r; out vec3 n,q,w;
+void main(){ q=a; n=M*a; w=C+n*r; gl_Position=VP*vec4(w,1); }`,
+ HEAD + NOISE + `
+in vec3 n,q,w; out vec4 o; uniform vec3 A,B,E; uniform float kind,t;
+void main(){
+  vec3 N=normalize(n), V=normalize(E-w), p=normalize(q); vec3 c;
+  if(kind>8.){ float g=fbm(p*7.+vec3(0,0,t)); float m=max(dot(N,V),0.);
+    o=vec4(mix(vec3(1.,.58,.18),vec3(1.,.95,.80),pow(m,.7))*(.86+.28*g),1); return; }
+  if(kind<.5) c=mix(B,A,smoothstep(.3,.62,fbm(p*4.)));
+  else if(kind<1.5) c=mix(B,A,.5+.5*sin(p.y*5.+fbm(p*2.)*3.));
+  else if(kind<2.5){ float L=smoothstep(.50,.54,fbm(p*2.1+4.)); c=mix(vec3(.10,.28,.62),B,L);
+    c=mix(c,vec3(.95),smoothstep(.52,.70,fbm(p*vec3(3.,6.,3.)+20.))); c=mix(c,vec3(.96),smoothstep(.86,.93,abs(p.y))); }
+  else { float y=p.y+(fbm(p*vec3(4.,9.,4.))-.5)*.07; c=mix(B,A,smoothstep(.25,.75,.5+.32*sin(y*21.)+.22*sin(y*47.+1.))); }
+  float L=dot(N,normalize(-w)); float rim=pow(1.-max(dot(N,V),0.),3.);
+  o=vec4(c*(.10+1.05*smoothstep(-.08,1.,L))+A*rim*.16*smoothstep(-.2,.6,L),1);
+}`);
+const ringP = program(HEAD + `
+uniform mat4 VP; uniform vec3 C; uniform mat3 M; uniform float r; out vec3 w; out float d;
+void main(){ int i=gl_VertexID; float g=float(i/2)/96.*6.2831853; d=(i%2==0)?1.24:2.27;
+  w=C+M*vec3(cos(g)*d,0.,sin(g)*d)*r; gl_Position=VP*vec4(w,1); }`,
+ HEAD + `in vec3 w; in float d; out vec4 o; uniform vec3 C; uniform float r;
+void main(){ float a=smoothstep(1.24,1.50,d)*(.62+.25*sin(d*60.)*sin(d*23.)*(1.-smoothstep(.4,1.6,fwidth(d*60.))));
+  a*=1.-smoothstep(1.93,1.955,d)*(1.-smoothstep(2.00,2.03,d))*.92; a*=1.-smoothstep(2.24,2.27,d);
+  vec3 s=normalize(C); vec3 q=w-C; float al=dot(q,s); float sh=al>0.?smoothstep(.93,1.03,length(q-s*al)/r):1.;
+  o=vec4(vec3(.88,.79,.62)*(.12+.88*sh)*a,a); }`);
+
+// Thick lines: one instance per segment, corners built in the vertex shader.
+const lineP = program(HEAD + `
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; uniform mat4 VP; uniform vec2 res; uniform float W; out float al; out float e;
+void main(){ vec4 p=VP*vec4(a.xyz,1), q=VP*vec4(b.xyz,1); float n=.01, pa=a.w, qa=b.w;
+  if(p.w<n&&q.w<n){ gl_Position=vec4(2,2,2,1); return; }
+  if(p.w<n){ float k=(n-p.w)/(q.w-p.w); p=mix(p,q,k); pa=mix(pa,qa,k); } else if(q.w<n){ float k=(n-q.w)/(p.w-q.w); q=mix(q,p,k); qa=mix(qa,pa,k); }
+  vec2 d=(q.xy/q.w-p.xy/p.w)*res; float L=length(d); d=L>1e-5?d/L:vec2(1,0); vec2 m=vec2(-d.y,d.x);
+  float s=(gl_VertexID%2==0)?-1.:1.; bool z=gl_VertexID>1; vec4 g=z?q:p; al=z?qa:pa; e=s*(W+1.);
+  g.xy+=m*s*(W+1.)/res*g.w; gl_Position=g; }`,
+ HEAD + `in float al,e; out vec4 o; uniform vec3 C; uniform float W;
+void main(){ float k=al*(1.-smoothstep(W-1.,W+1.,abs(e))); o=vec4(C*k,1); }`);
+const glowP = program(HEAD + `
+uniform mat4 VP; uniform vec3 C,R,U; uniform float r; out vec2 v;
+void main(){ v=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.; gl_Position=VP*vec4(C+(R*v.x+U*v.y)*r,1); }`,
+ HEAD + `in vec2 v; out vec4 o; uniform vec3 K; uniform float P;
+void main(){ float d=length(v); float g=pow(max(0.,1.-d),P); o=vec4(K*g,1); }`);
+const speckP = program(HEAD + `
+layout(location=0) in vec4 a; uniform mat4 VP; uniform float B,D,S,G; out float k;
+void main(){ vec3 p=a.xyz*B; p.x=mod(p.x-D,B); p-=B*.5; gl_Position=VP*vec4(p,1); float w=max(gl_Position.w,.001);
+  float f=1.-smoothstep(.30,.5,length(p)/B); float z=S*B*.0011*(.5+a.w)/w; gl_PointSize=clamp(z,1.4,5.);
+  k=f*G*min(1.,.25+z*.35)*smoothstep(.0,.03*B,w); }`,
+ HEAD + `in float k; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; o=vec4(vec3(.72,.80,1.)*k*max(0.,1.-d*d),1); }`);
+
+const bakeDisc = program(FS_TRI, HEAD + NOISE + ARMS + `
+in vec2 v; out vec4 o;
+void main(){ vec2 p=v*60.; float r=length(p), ph=atan(p.x,-p.y);
+  float n=fbm(vec3(p*.16,2.)), n2=fbm(vec3(p*.55,9.));
+  float a=armAt(r,ph,(n-.5)*.75);
+  float lane=armAt(r*1.06,ph,(n2-.5)*.5);
+  float disc=exp(-r/12.)*(1.-smoothstep(44.,58.,r));
+  float g=27.*.0174533; vec2 bd=vec2(sin(g),-cos(g)); float x=dot(p,bd), y=dot(p,vec2(-bd.y,bd.x));
+  float bar=exp(-pow(pow(abs(x)/11.,2.6)+pow(abs(y)/3.6,2.),.8)*1.3);
+  vec3 c=vec3(.95,.78,.58)*disc*.55 + vec3(.42,.56,1.)*a*(.25+1.5*n*n2*1.6)*(.30+disc*1.2)*.75;
+  c+=vec3(1.,.74,.46)*bar*.42;
+  c+=vec3(1.,.36,.46)*a*smoothstep(.60,.78,fbm(vec3(p*.8,31.)))*.45;
+  c*=1.-.62*smoothstep(.42,.66,n2)*smoothstep(.12,.6,lane)*smoothstep(5.,14.,r);
+  o=vec4(sqrt(max(c,0.)*.8),1); }`);
+const discP = program(HEAD + `
+uniform mat4 VP; uniform float g; out vec2 v;
+void main(){ v=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.; vec2 p=v*60.; float c=cos(g),s=sin(g);
+  gl_Position=VP*vec4(p.x*c-p.y*s,0.,p.x*s+p.y*c,1); }`,
+ HEAD + `in vec2 v; out vec4 o; uniform sampler2D T; uniform float G; void main(){ vec3 c=texture(T,v*.5+.5).rgb; o=vec4(c*c*G,1); }`);
+// Each star orbits at its own speed; the arms are a brighter pattern that turns separately.
+const galP = program(HEAD + ARMS + `
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; uniform mat4 VP; uniform float t,wp,S,Q; out vec3 k;
+void main(){ float r=a.x; vec3 p; float br; vec3 c;
+  if(b.w>.5){ float ph=a.y+wp*t; p=vec3(r*sin(ph),a.z,-r*cos(ph)); br=.26; c=mix(vec3(1.,.72,.45),vec3(1.,.88,.70),b.x); }
+  else { float w=.767*tanh(r/5.)/r; float ph=a.y+w*t; float am=armAt(r,ph-wp*t,(b.y-.5)*.5);
+    p=vec3(r*sin(ph),a.z,-r*cos(ph)); br=.19+1.05*am; float hot=step(.55,b.x)*am;
+    c=mix(vec3(1.,.82,.62),vec3(.62,.75,1.),clamp(hot+r/70.,0.,1.)); if(b.x>.975) c=mix(c,vec3(1.,.42,.50),am); }
+  gl_Position=VP*vec4(p,1); float z=S*(.05+.17*a.w*a.w*a.w)/max(gl_Position.w,.01);
+  gl_PointSize=clamp(z,1.,7.); k=c*Q*br*(.30+.7*a.w)*min(1.,z)*smoothstep(.3,3.,gl_Position.w); }`,
+ HEAD + `in vec3 k; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; o=vec4(k*max(0.,1.-d*d),1); }`);
+
+/* --------------------------------------------------------------- buffers */
+const empty = gl.createVertexArray();
+function vao(attrs) {                    // [location, data, size]
+  const v = gl.createVertexArray(); gl.bindVertexArray(v);
+  for (const [loc, data, n] of attrs) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
+  }
+  gl.bindVertexArray(null); return v;
+}
+const sphere = (() => {
+  const v = [], ix = [], X = 48, Y = 32;
+  for (let j = 0; j <= Y; j++) for (let i = 0; i <= X; i++) { const a = j/Y*PI, b = i/X*TAU; v.push(sin(a)*cos(b), cos(a), sin(a)*sin(b)); }
+  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const a = j*(X+1)+i, b = a+X+1; ix.push(a, b, a+1, b, b+1, a+1); }
+  const o = vao([[0, new Float32Array(v), 3]]);
+  gl.bindVertexArray(o); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); gl.bindVertexArray(null);
+  return { v: o, n: ix.length };
+})();
+function makeStars(n, band) {
+  const a = new Float32Array(n*4), c = new Float32Array(n*4);
+  for (let i = 0; i < n; i++) {
+    let y, l;
+    if (band && rnd() < .62) { l = rnd() < .5 ? gauss()*.9 : rnd()*TAU; y = sin(clamp(gauss()*.16, -1.4, 1.4)); }
+    else { l = rnd()*TAU; y = rnd()*2-1; }
+    const h = sqrt(1-y*y), m = pow(rnd(), 7), T = rnd();
+    a.set([h*sin(l), y, h*cos(l), .55 + m*2.1], i*4);
+    const b = (.22 + .78*m) * (band ? .95 : .5);
+    c.set(T < .3 ? [b, b*.86, b*.70, 1] : T < .7 ? [b, b*.97, b*.93, 1] : [b*.78, b*.88, b, 1], i*4);
+  }
+  return { v: vao([[0, a, 4], [1, c, 4]]), n };
+}
+const small = min(screen.width, screen.height) < 600;
+const starsNear = makeStars(small ? 5000 : 9000, true), starsFar = makeStars(1600, false);
+const specks = (() => { const n = 1300, a = new Float32Array(n*4); for (let i = 0; i < n*4; i++) a[i] = rnd(); return { v: vao([[0, a, 4]]), n }; })();
+const galaxy = (() => {
+  const nd = small ? 60000 : 125000, nb = small ? 12000 : 24000, n = nd + nb, a = new Float32Array(n*4), b = new Float32Array(n*4);
+  for (let i = 0; i < nd; i++) {
+    let r; do { r = -15 * log(1 - rnd()) - 15 * log(1 - rnd()) * .55; } while (r > 56 || r < 1.5);
+    a.set([r, rnd()*TAU, gauss()*(.38 + .012*r) * (rnd() < .12 ? 2.4 : 1), rnd()], i*4);
+    b.set([rnd(), rnd(), 0, 0], i*4);
+  }
+  const g = 27*D2R;
+  for (let i = nd; i < n; i++) {
+    const s = pow(rnd(), .8), x = gauss()*5.2*s, y = gauss()*1.9*s, h = gauss()*(1.9*s*exp(-abs(x)/9));
+    a.set([hypot(x, y), Math.atan2(y, x) + g, h, rnd()], i*4); b.set([rnd(), rnd(), 0, 1], i*4);
+  }
+  return { v: vao([[0, a, 4], [1, b, 4]]), n };
+})();
+
+function bake(prog, w, h, mips) {
+  const t = gl.createTexture(), f = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(prog.p); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (mips) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+  return t;
+}
+const skyTex = bake(bakeSky, 2048, 1024, false), discTex = bake(bakeDisc, 1024, 1024, true);
+
+// Dynamic line storage: x, y, z, alpha per point.
+const LMAX = 40000, lbuf = new Float32Array(LMAX*4), lineB = gl.createBuffer(), lineV = gl.createVertexArray();
+gl.bindBuffer(gl.ARRAY_BUFFER, lineB); gl.bufferData(gl.ARRAY_BUFFER, lbuf.byteLength, gl.DYNAMIC_DRAW);
+gl.bindVertexArray(lineV);
+for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }
+gl.bindVertexArray(null);
+let ln = 0, runs = [], runStart = 0;
+const pt = (x, y, z, a) => { if (ln < LMAX) { const i = ln++*4; lbuf[i]=x; lbuf[i+1]=y; lbuf[i+2]=z; lbuf[i+3]=a; } };
+const endRun = (col, w) => { if (ln - runStart > 1) runs.push([runStart, ln - runStart - 1, col, w]); runStart = ln; };
+function drawLines(VP) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lbuf, 0, ln*4);
+  gl.useProgram(lineP.p); gl.bindVertexArray(lineV);
+  gl.uniformMatrix4fv(lineP.u.VP, false, VP); gl.uniform2f(lineP.u.res, canvas.width/2, canvas.height/2);
+  for (const [s, n, c, w] of runs) {
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, s*16); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, s*16 + 16);
+    gl.uniform3fv(lineP.u.C, c); gl.uniform1f(lineP.u.W, max(w*dpr*.5, .5));
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+  }
+  ln = 0; runs = []; runStart = 0;
+}
+
+/* ----------------------------------------------------------------- state */
+const J2000 = Date.UTC(2000, 0, 1, 12), T0 = (Date.now() - J2000) / 1000 / SEC_PER_YR;
+const S = {
+  view: "solar", playing: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  t: T0, moved: 0,                       // years since J2000; display distance moved
+  gt: 0,                                 // millions of years from now
+  rate: { solar: .25, galaxy: 8 }, fwd: 8, trail: 8, trueDist: false, focus: -1, prevFocus: -1, focusK: 1,
+};
+const RANGE = { solar: [.01, 5], galaxy: [.5, 50] };
+const PRESETS = {
+  solar:  { "Side": [.12, .16], "Angle": [.72, .24], "Ahead": [1.571, .06], "Behind": [-1.45, .16] },
+  galaxy: { "Angle": [.5, .62, 105, 0], "Above": [0, 1.55, 118, 0], "Edge-on": [.3, .03, 105, 0], "With the Sun": [-1.1, .34, 24, 1] },
+};
+const cam = { yaw: .72, pitch: .24, dist: 15, tgt: 0, fol: 0 }, goal = { ...cam };
+const saved = { solar: { yaw: .72, pitch: .24, dist: 13.5, tgt: 0, fol: 0 }, galaxy: { yaw: .5, pitch: .62, dist: 105, tgt: 0, fol: 0 } };
+Object.assign(goal, saved.solar);
+let panelUp = .1, ease = 3, switching = false, dpr = 1, W = 1, H = 1, needsFit = true;
+
+const SUN_R = 26.7, SUN_W = .767 / SUN_R, PAT_W = .0255;       // kly, radians per million years
+const BOB_A = .25 * 4, BOB_W = TAU / 65;
+const sunGal = t => { const p = SUN_W*t; return [SUN_R*sin(p), BOB_A*sin(BOB_W*t + .24), -SUN_R*cos(p)]; };
+
+/* ---------------------------------------------------------------- labels */
+const labels = [];
+function label(text, view, get, cls, click, pr) {
+  const el = document.createElement(click ? "button" : "div"); el.className = "lab off " + (cls || ""); el.textContent = text;
+  if (click) { el.onclick = click; el.title = "Center on " + text; }
+  $("labels").append(el); labels.push({ el, view, get, pr, w: 0 }); return el;
+}
+function focusOn(i) {
+  if (S.focus === i) return;
+  S.prevFocus = S.focus; S.focus = i; S.focusK = 0; ease = 3;
+  goal.dist = i < 0 ? (S.trueDist ? 65 : 13.5) : max(1.1, PLANETS[i].size*16);
+}
+label("Sun", "solar", () => [0, 0, 0, .24], "", () => focusOn(-1), 0);
+[2, 4, 5, 7, 6, 3, 1, 0].forEach((i, k) => label(PLANETS[i].name, "solar", () => [...PLANETS[i].pos, PLANETS[i].drawR], "", () => focusOn(i), k + 1));
+const headLab = label("Direction of travel, toward Cygnus", "solar", () => [arrowLen, 0, 0, .05], "arm", null, 20);
+let arrowLen = 4;
+label("Sun and planets", "galaxy", () => [...sunGal(S.gt), .3], "", null, 0);
+label("Galactic center", "galaxy", () => [0, 0, 0, .5], "arm", null, 1);
+[["Perseus Arm", 34.5, 0, .28], ["Scutum–Centaurus Arm", 27, 2, 0], ["Sagittarius Arm", 25, -1, 0], ["Norma–Outer Arm", 38, 1, .1]].forEach(([n, r, k, o], i) =>
+  label(n, "galaxy", () => { const f = k*PI/2 - log(r/31.6)/.2217 + PAT_W*S.gt; return [r*sin(f), 0, -r*cos(f), .1]; }, "arm", null, 3 + i));
+
+function placeLabels(VP, show) {
+  const placed = [];
+  for (const L of labels.slice().sort((a, b) => a.pr - b.pr)) {
+    let on = show && L.view === S.view;
+    if (on) {
+      const [x, y, z, r] = L.get(), w = VP[3]*x + VP[7]*y + VP[11]*z + VP[15];
+      if (w <= .01) on = false; else {
+        const sx = ((VP[0]*x + VP[4]*y + VP[8]*z + VP[12])/w*.5 + .5)*W, sy = (.5 - (VP[1]*x + VP[5]*y + VP[9]*z + VP[13])/w*.5)*H;
+        const pr = r * (H/2) / tan(FOV/2) / w;
+        if (!L.w) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
+        let X = sx + min(pr*.75, 90) + 4, Y = sy - min(pr*.75, 90) - L.h + 2;
+        if (sx < W && X + L.w > W - 10) { X = W - 10 - L.w; Y -= 14; }
+        const box = [X, Y, X + L.w, Y + L.h];
+        on = X > -L.w && X < W && Y > -20 && Y < H && !placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+        if (on) { placed.push(box); L.el.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`; }
+      }
+    }
+    if (on !== L.on) { L.on = on; L.el.classList.toggle("off", !on); if (L.el.tagName === "BUTTON") L.el.tabIndex = on ? 0 : -1; }
+  }
+}
+
+/* ---------------------------------------------------------------- render */
+const FOV = 42 * D2R;
+function camera(dt) {
+  const k = 1 - exp(-ease*dt);
+  panelUp += (min(.42, $("panel").offsetHeight/H*.85) - panelUp)*k;
+  cam.yaw += (goal.yaw - cam.yaw)*k; cam.pitch += (goal.pitch - cam.pitch)*k;
+  cam.dist *= pow(goal.dist/cam.dist, k); cam.tgt += (goal.tgt - cam.tgt)*k; cam.fol += (goal.fol - cam.fol)*k;
+  S.focusK = min(1, S.focusK + dt*.9);
+  let T, yaw = cam.yaw, shift = 0;
+  if (S.view === "solar") {
+    const at = i => i < 0 ? [0,0,0] : PLANETS[i].pos, f = S.focusK*S.focusK*(3 - 2*S.focusK), a = at(S.prevFocus), b = at(S.focus);
+    T = [0,1,2].map(i => mix(a[i], b[i], f));
+    shift = mix(S.prevFocus < 0 ? 1 : 0, S.focus < 0 ? 1 : 0, f) * min(1, S.fwd/8) * .36 * cos(yaw) * min(1, W/900);
+  } else {
+    const s = sunGal(S.gt), ph = (SUN_W*S.gt + PI) % TAU - PI; T = s.map(v => v*cam.tgt); yaw -= ph*cam.fol;
+  }
+  const cp = cos(cam.pitch), B = [cp*sin(yaw), sin(cam.pitch), cp*cos(yaw)], eye = T.map((v, i) => v + B[i]*cam.dist);
+  const R = [cos(yaw), 0, -sin(yaw)], U = cross(B, R), n = max(.01, cam.dist*.02), fr = S.view === "solar" ? 4000 + cam.dist*20 : 2000;
+  const asp = W/H, f = 1/tan(FOV/2), up = panelUp;
+  const P = new Float32Array([f/asp,0,0,0, 0,f,0,0, -shift,-up,(fr+n)/(n-fr),-1, 0,0,2*fr*n/(n-fr),0]);
+  const d = v => -(v[0]*eye[0] + v[1]*eye[1] + v[2]*eye[2]);
+  const V = new Float32Array([R[0],U[0],B[0],0, R[1],U[1],B[1],0, R[2],U[2],B[2],0, d(R),d(U),d(B),1]);
+  return { VP: mul(P, V), eye, R, U, F: B.map(v => -v), K: [asp/f, 1/f, shift, up] };
+}
+const use = (p, C) => { gl.useProgram(p.p); if (p.u.VP) gl.uniformMatrix4fv(p.u.VP, false, C.VP); return p.u; };
+function sky(C, gain, stars) {
+  const u = use(skyP, C); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.uniform3fv(u.R, C.R); gl.uniform3fv(u.U, C.U); gl.uniform3fv(u.F, C.F.map((v, i) => v - C.U[i]*C.K[3]*C.K[1])); gl.uniform4fv(u.K, C.K); gl.uniform1f(u.G, gain);
+  gl.bindTexture(gl.TEXTURE_2D, skyTex); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  const s = use(starP, C); gl.uniform1f(s.S, 1.35*dpr); gl.bindVertexArray(stars.v); gl.drawArrays(gl.POINTS, 0, stars.n);
+}
+function glow(C, pos, r, col, P) {
+  const u = use(glowP, C); gl.uniform3fv(u.C, pos); gl.uniform3fv(u.R, C.R); gl.uniform3fv(u.U, C.U); gl.uniform1f(u.r, r);
+  gl.uniform3fv(u.K, col); gl.uniform1f(u.P, P); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function basis(y) { const x = norm(cross(abs(y[0]) < .9 ? [1,0,0] : [0,0,1], y)), z = cross(x, y); return new Float32Array([...x, ...y, ...z]); }
+
+const HOUR = 1/8766;
+function drawSolar(C, now) {
+  const V = SUN_AU_YR * S.fwd / 100, pxr = (d, px) => px * d * tan(FOV/2) / (H/2);
+  sky(C, 2.3, starsNear);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+  const u = use(bodyP, C); gl.uniform3fv(u.E, C.eye); gl.bindVertexArray(sphere.v);
+  const body = (pos, r, M, kind, a, b) => { gl.uniform3fv(u.C, pos); gl.uniform1f(u.r, r); gl.uniformMatrix3fv(u.M, false, M); gl.uniform1f(u.kind, kind);
+    gl.uniform3fv(u.A, a); gl.uniform3fv(u.B, b); gl.uniform1f(u.t, now*.15); gl.drawElements(gl.TRIANGLES, sphere.n, gl.UNSIGNED_SHORT, 0); };
+  const sunR = max(.17, pxr(cam.dist, 4.5)), sunDraw = min(sunR, .24 + cam.dist*.004);
+  body([0,0,0], sunDraw, basis(poleToWorld(286.13, 63.87)), 9, [1,1,1], [1,1,1]);
+  for (const p of PLANETS) {
+    const d = hypot(p.pos[0]-C.eye[0], p.pos[1]-C.eye[1], p.pos[2]-C.eye[2]); p.drawR = max(p.size, pxr(d, 2.2 + p.size*9));
+    p.M = p.M || basis(p.poleW); body(p.pos, p.drawR, p.M, p.kind, p.col, p.c2);
+  }
+  gl.enable(gl.BLEND); gl.depthMask(false);
+
+  // Paths. Points sit at fixed times so the lines don't shimmer.
+  const L = S.trail, dim = c => c.map(v => v*.95);
+  for (const p of PLANETS) {
+    const n = clamp(floor(L/p.period*42), 160, 5400), dtp = L/n, base = floor(S.t/dtp)*dtp;
+    pt(...p.pos, 1);
+    for (let i = 0; i <= n; i++) { const tt = base - i*dtp, s = S.t - tt; if (s <= 0) continue; const q = planetAt(p, tt), a = max(0, 1 - s/L); pt(q[0] - V*s, q[1], q[2], a*sqrt(a)); }
+    endRun(dim(p.col), 1.9);
+  }
+  if (V > 0) { for (let i = 0; i <= 60; i++) { const a = 1 - i/60; pt(-V*L*i/60, 0, 0, a*a); } endRun([1, .74, .32], 2.4); }
+  if ($("kOrbits").checked) for (const p of PLANETS) {
+    for (let i = 0; i <= 180; i++) { const q = fromE(p, i/180*TAU); pt(q[0], q[1], q[2], .30); } endRun(p.col, 1);
+  }
+  arrowLen = max(1.2, cam.dist*.30);
+  headLab.hidden = S.fwd === 0 || S.focus >= 0;
+  if (!headLab.hidden) {
+    const a = arrowLen, h = cam.dist*.012; pt(sunDraw*1.6, 0, 0, .1); pt(a, 0, 0, .75); endRun([.9,.88,.8], 1.3);
+    const m = C.U, r = C.R; pt(a - h*2.2, h*m[1], h*m[2], .75); pt(a, 0, 0, .75); pt(a - h*2.2, -h*m[1], -h*m[2], .75); endRun([.9,.88,.8], 1.3);
+  }
+  if ($("kPlane").checked) {
+    const st = pow(2, floor(Math.log2(cam.dist/5))), N = 14, off = S.moved % st, f = (x, z) => .26*max(0, 1 - hypot(x, z)/(N*st));
+    for (let i = -N; i <= N; i++) {
+      for (let j = -N; j <= N; j++) pt(j*st, 0, i*st, f(j*st, i*st)); endRun([.5,.62,.95], 1);
+      const x = i*st - off; for (let j = -N; j <= N; j++) pt(x, 0, j*st, f(x, j*st)); endRun([.5,.62,.95], 1);
+    }
+  }
+  drawLines(C.VP);
+
+  if ($("kSpecks").checked) {
+    const s = use(speckP, C); gl.bindVertexArray(specks.v); gl.uniform1f(s.S, H*dpr);
+    for (const B of [26, 90, 320]) {
+      const g = clamp(1.6 - abs(log(cam.dist*3.2/B))*.55, 0, 1); if (g <= 0) continue;
+      gl.uniform1f(s.B, B); gl.uniform1f(s.D, S.moved % B); gl.uniform1f(s.G, g*.85); gl.drawArrays(gl.POINTS, 0, specks.n);
+    }
+  }
+  glow(C, [0,0,0], sunDraw*9, [.55,.33,.12], 3.2); glow(C, [0,0,0], sunDraw*2.6, [.9,.62,.28], 2.2);
+  const sat = PLANETS[5], r = use(ringP, C); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform3fv(r.C, sat.pos); gl.uniformMatrix3fv(r.M, false, sat.M); gl.uniform1f(r.r, sat.drawR); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 194);
+  gl.depthMask(true);
+}
+function drawGalaxy(C) {
+  sky(C, 0, starsFar); gl.disable(gl.DEPTH_TEST);
+  const face = clamp(abs(C.F[1])*2.2, 0, 1), near = clamp(cam.dist/60, .35, 1);
+  const d = use(discP, C); gl.uniform1f(d.g, (PAT_W*S.gt) % TAU); gl.uniform1f(d.G, .80*face*near); gl.bindTexture(gl.TEXTURE_2D, discTex); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const g = use(galP, C); gl.uniform1f(g.t, S.gt); gl.uniform1f(g.wp, PAT_W); gl.uniform1f(g.Q, mix(.42, 1, face)); gl.uniform1f(g.S, H*dpr/tan(FOV/2)*.5*1.15); gl.bindVertexArray(galaxy.v); gl.drawArrays(gl.POINTS, 0, galaxy.n);
+  glow(C, [0,0,0], 13, [.34,.23,.12], 2.6); glow(C, [0,0,0], 4, [.34,.26,.16], 2);
+  const orbit = TAU/SUN_W;
+  for (let i = 0; i <= 200; i++) { const s = sunGal(S.gt + orbit*i/200); pt(...s, .22*(1 - i/220)); } endRun([1,.85,.55], 1);
+  for (let i = 0; i <= 240; i++) { const s = sunGal(S.gt - orbit*.75*i/240), a = 1 - i/240; pt(...s, a); } endRun([1,.74,.30], 2.8);
+  drawLines(C.VP);
+  const s = sunGal(S.gt), k = min(1, cam.dist/40); glow(C, s, 2.6*k + .1, [1,.75,.32], 2.6); glow(C, s, .75*k + .05, [1,1,.95], 1);
+}
+
+/* ------------------------------------------------------------------- loop */
+const stats = $("stats"), rows = {};
+function stat(k, v) { if (!rows[k]) { const a = document.createElement("dt"), b = document.createElement("dd"); a.textContent = k; stats.append(a, b); rows[k] = b; } if (rows[k].textContent !== v) rows[k].textContent = v; }
+const fmtDate = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+function readout() {
+  if (S.view === "solar") {
+    stat("Date", fmtDate.format(new Date(J2000 + S.t*SEC_PER_YR*1000)));
+    const bkm = (S.t - T0)*SUN_KMS*SEC_PER_YR/1e9;
+    stat("Sun has moved", bkm < 1000 ? bkm.toFixed(1) + " billion km" : (bkm/1000).toFixed(2) + " trillion km");
+    stat("Sun’s speed", SUN_KMS + " km/s");
+  } else {
+    stat("Time", Math.round(S.gt).toLocaleString("en-US") + " million years from now");
+    stat("Trips around the galaxy", (S.gt*SUN_W/TAU).toFixed(2));
+    stat("Distance to center", "26,700 light-years");
+  }
+}
+function resize() {
+  dpr = min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  const w = Math.round(W*dpr), h = Math.round(H*dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  if (needsFit) { needsFit = false; const k = clamp(1.25/(W/H), 1, 1.9); saved.solar.dist *= k; saved.galaxy.dist *= k; goal.dist = saved.solar.dist; cam.dist = goal.dist*1.5; }
+}
+addEventListener("resize", resize);
+let last = performance.now(), statT = 0;
+function frame(ms) {
+  const dt = clamp((ms - last)/1000, 0, .1); last = ms;
+  const pw = S.trueDist ? 1 : .55; distPow += (pw - distPow)*(1 - exp(-3*dt)); if (abs(pw - distPow) < 1e-4) distPow = pw;
+  if (S.playing) {
+    if (S.view === "solar") { const d = S.rate.solar*dt; S.t += d; S.moved += d*SUN_AU_YR*S.fwd/100; }
+    else S.gt += S.rate.galaxy*dt;
+  }
+  if (S.view === "solar") for (const p of PLANETS) { setOrbit(p, S.t); const q = planetAt(p, S.t); p.pos = [q[0], q[1], q[2]]; }
+  const C = camera(dt);
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(.01, .012, .02, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (S.view === "solar") drawSolar(C, ms/1000); else drawGalaxy(C);
+  placeLabels(C.VP, $("kLabels").checked && !switching);
+  if (ms - statT > 100) { statT = ms; readout(); }
+  requestAnimationFrame(frame);
+}
+
+/* --------------------------------------------------------------- controls */
+const press = (el, on) => el.setAttribute("aria-pressed", on);
+const setPlay = v => { S.playing = v; $("play").textContent = v ? "Pause" : "Play"; };
+$("play").onclick = () => setPlay(!S.playing);
+const trim = v => v >= 10 ? v.toFixed(0) : v >= 1 ? String(+v.toFixed(1)) : String(+v.toPrecision(2));
+function syncSpeed() {
+  const [a, b] = RANGE[S.view], r = S.rate[S.view]; $("speed").value = log(r/a)/log(b/a);
+  let s;
+  if (S.view === "galaxy") s = trim(r) + " million years / sec";
+  else if (r < 1/12) s = trim(r*365.25) + " days / sec"; else if (r < .95) s = trim(r*12) + " months / sec"; else s = trim(r) + " years / sec";
+  $("speedOut").textContent = s;
+}
+$("speed").oninput = e => { const [a, b] = RANGE[S.view]; S.rate[S.view] = a*pow(b/a, +e.target.value); syncSpeed(); };
+$("fwd").oninput = e => { S.fwd = +e.target.value; $("fwdOut").textContent = S.fwd + "% of real"; };
+$("trail").oninput = e => { S.trail = +e.target.value; $("trailOut").textContent = S.trail + (S.trail === 1 ? " year" : " years"); };
+function setDist(t) { if (S.trueDist === t) return; S.trueDist = t; press($("dComp"), !t); press($("dTrue"), t); ease = 3; if (S.focus < 0) goal.dist = clamp(goal.dist*(t ? 5 : .2), 1, 500); }
+$("dComp").onclick = () => setDist(false); $("dTrue").onclick = () => setDist(true);
+function buildCams() {
+  $("cams").textContent = "";
+  for (const [n, v] of Object.entries(PRESETS[S.view])) {
+    const b = document.createElement("button"); b.textContent = n; $("cams").append(b);
+    b.onclick = () => {
+      ease = 3; cam.yaw = ((cam.yaw - v[0] + PI) % TAU + TAU) % TAU - PI + v[0]; goal.yaw = v[0]; goal.pitch = v[1];
+      if (S.view === "galaxy") { goal.dist = v[2]*(v[3] ? 1 : clamp(1.25/(W/H), 1, 1.9)); goal.tgt = goal.fol = v[3]; }
+    };
+  }
+}
+function applyView() {
+  const s = S.view === "solar"; press($("vSolar"), s); press($("vGalaxy"), !s);
+  document.querySelectorAll("#panel .solar").forEach(e => e.hidden = !s);
+  stats.textContent = ""; for (const k in rows) delete rows[k];
+  buildCams(); syncSpeed(); readout();
+}
+function setView(v) {
+  if (switching || v === S.view) return;
+  switching = true; ease = 3.2; saved[S.view] = { ...goal };
+  press($("vSolar"), v === "solar"); press($("vGalaxy"), v === "galaxy");
+  if (v === "galaxy") goal.dist = min(900, goal.dist*40); else { goal.tgt = 1; goal.dist = 1.2; }
+  canvas.style.transition = "opacity .45s ease-in"; setTimeout(() => canvas.style.opacity = 0, 350);
+  setTimeout(() => {
+    S.view = v; Object.assign(goal, saved[v]); Object.assign(cam, goal);
+    if (v === "galaxy") { cam.dist = 6; cam.tgt = 1; } else cam.dist = goal.dist*9;
+    ease = 2; applyView(); canvas.style.transition = "opacity .5s ease-out"; canvas.style.opacity = 1; setTimeout(() => switching = false, 500);
+  }, 850);
+}
+$("vSolar").onclick = () => setView("solar"); $("vGalaxy").onclick = () => setView("galaxy");
+$("notesBtn").onclick = () => { const b = $("notesBody"); b.hidden = !b.hidden; $("notesBtn").setAttribute("aria-expanded", !b.hidden); $("notesBtn").textContent = b.hidden ? "What’s accurate?" : "Close"; };
+$("more").onclick = () => { const o = $("panel").classList.toggle("open"); $("more").setAttribute("aria-expanded", o); $("more").textContent = o ? "Hide" : "Options"; };
+addEventListener("keydown", e => {
+  if (e.target.closest("input,button") && e.key === " ") return;
+  const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[e.key];
+  if (e.key === " ") { setPlay(!S.playing); e.preventDefault(); }
+  else if (k && e.target.type !== "range") { ease = 10; turn(...k); }
+  else if (e.key === "+" || e.key === "=") zoom(.85); else if (e.key === "-") zoom(1.18);
+});
+const turn = (x, y) => { goal.yaw += x; goal.pitch = clamp(goal.pitch + y, -1.55, 1.55); };
+const zoom = f => { if (switching) return; ease = 10; const m = S.view === "galaxy" ? [4, 260] : S.focus >= 0 ? [.25, 500] : [1, 500]; goal.dist = clamp(goal.dist*f, ...m); };
+const ptr = new Map(); let pinch = 0;
+canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; canvas.classList.add("drag"); });
+canvas.addEventListener("pointermove", e => {
+  const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+  if (ptr.size === 1) { if (!switching) ease = 14; turn(-dx*.006, dy*.006); }
+  else { const [a, b] = [...ptr.values()], d = hypot(a[0]-b[0], a[1]-b[1]); if (pinch) zoom(pinch/d); pinch = d; }
+});
+for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, e => { ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) canvas.classList.remove("drag"); });
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(exp(clamp(e.deltaY*(e.deltaMode ? 16 : 1), -120, 120)*.0016)); }, { passive: false });
+canvas.addEventListener("webglcontextlost", () => { $("fail").hidden = false; $("fail").firstChild.textContent = "The graphics connection was lost. Reload the page to restart."; });
+
+document.body.style.background = "#030408";
+resize(); applyView(); setPlay(S.playing);
+$("fwd").oninput({ target: $("fwd") }); $("trail").oninput({ target: $("trail") });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

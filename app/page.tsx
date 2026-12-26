@@ -13,7 +13,7 @@ export default function Home() {
         {games.map((game) => (
           <li key={game.slug}>
             <Link
-              href={`/${game.slug}`}
+              href={game.href ?? `/${game.slug}`}
               className="block rounded-lg border border-border p-5 hover:border-accent"
             >
               <h2 className="text-lg font-semibold">{game.title}</h2>

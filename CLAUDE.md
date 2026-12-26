@@ -36,6 +36,13 @@ deploy/                       reference copies of files that live outside this r
 Adding a game = an entry in `lib/games.ts` + `app/<slug>/page.tsx` + its
 logic and components.
 
+## Galaxy
+
+`galaxy.jorgecarbajal.dev` is this same app. `public/galaxy.html` is one
+self-contained page (WebGL, no React, no outside files), and a host-based
+rewrite in `next.config.ts` serves it at `/` on that hostname. The tunnel needs
+an ingress rule sending the hostname to port 3002.
+
 ## Twelve coins
 
 - The rules track a **suspect list**: 24 possible answers (coin x heavy/light),
